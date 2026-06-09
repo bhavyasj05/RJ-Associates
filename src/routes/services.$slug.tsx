@@ -1,4 +1,5 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import type { FormEvent } from "react";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -12,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useCmsContent } from "@/lib/cms-store";
+import { formDataToFields, submitLeadEmail } from "@/lib/email-submit";
 import { getServiceBySlug, SERVICES, type ServiceDetail } from "@/lib/services-data";
 
 export const Route = createFileRoute("/services/$slug")({
@@ -474,6 +476,29 @@ function CaseStudies({ service }: { service: ServiceDetail }) {
 }
 
 function ProjectInquiry({ service }: { service: ServiceDetail }) {
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setStatus("sending");
+
+    try {
+      await submitLeadEmail({
+        source: `Service inquiry - ${service.shortTitle}`,
+        subject: `New service inquiry - ${service.shortTitle}`,
+        fields: {
+          service: service.shortTitle,
+          ...formDataToFields(form),
+        },
+      });
+      form.reset();
+      setStatus("sent");
+    } catch {
+      setStatus("error");
+    }
+  }
+
   return (
     <section id="project-inquiry" className="bg-warm-gray py-24 md:py-32">
       <div className="container-luxe">
@@ -484,17 +509,18 @@ function ProjectInquiry({ service }: { service: ServiceDetail }) {
         />
 
         <form
-          onSubmit={(event) => event.preventDefault()}
+          onSubmit={handleSubmit}
           className="mx-auto mt-16 max-w-3xl rounded-[2rem] border border-border bg-card/70 p-6 shadow-luxe backdrop-blur md:p-12"
         >
           <div className="grid gap-6 md:grid-cols-2">
-            <InquiryInput label="Full Name" />
-            <InquiryInput label="Phone Number" type="tel" />
-            <InquiryInput label="Email Address" type="email" />
-            <InquiryInput label="Project Location" />
-            <InquiryInput label="Plot Size (sq ft)" />
+            <InquiryInput label="Full Name" name="name" required />
+            <InquiryInput label="Phone Number" name="phone" type="tel" required />
+            <InquiryInput label="Email Address" name="email" type="email" />
+            <InquiryInput label="Project Location" name="projectLocation" />
+            <InquiryInput label="Plot Size (sq ft)" name="plotSize" />
             <InquirySelect
               label="Budget Range"
+              name="budgetRange"
               options={[
                 "Select an option",
                 "Below 25 Lakhs",
@@ -503,9 +529,10 @@ function ProjectInquiry({ service }: { service: ServiceDetail }) {
                 "Above 1 Crore",
               ]}
             />
-            <InquiryInput label="Preferred Start Date" type="date" />
+            <InquiryInput label="Preferred Start Date" name="preferredStartDate" type="date" />
             <InquirySelect
               label="Service Type"
+              name="serviceType"
               options={[
                 "Select an option",
                 service.shortTitle,
@@ -516,6 +543,7 @@ function ProjectInquiry({ service }: { service: ServiceDetail }) {
             />
             <InquirySelect
               label="Consultation Mode"
+              name="consultationMode"
               options={["Select an option", "Phone Call", "WhatsApp", "Office Visit", "Site Visit"]}
             />
           </div>
@@ -523,6 +551,7 @@ function ProjectInquiry({ service }: { service: ServiceDetail }) {
           <label className="mt-6 block">
             <span className="sr-only">Message / Requirements</span>
             <textarea
+              name="message"
               rows={5}
               placeholder="Message / Requirements"
               className="w-full resize-none rounded-3xl border border-border bg-background/70 px-5 py-4 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
@@ -532,13 +561,25 @@ function ProjectInquiry({ service }: { service: ServiceDetail }) {
           <div className="mt-10 text-center">
             <button
               type="submit"
+              disabled={status === "sending"}
               className="inline-flex items-center gap-2 rounded-full bg-primary px-8 py-3.5 text-sm font-semibold text-primary-foreground shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:bg-forest-deep hover:shadow-luxe"
             >
-              Submit Project Details <Send className="h-4 w-4" />
+              {status === "sending" ? "Sending..." : "Submit Project Details"}{" "}
+              <Send className="h-4 w-4" />
             </button>
             <p className="mt-4 text-xs text-muted-foreground">
               Your details are sent directly to our team. We typically reply within 24 hours.
             </p>
+            {status === "sent" && (
+              <p className="mt-4 text-sm font-medium text-primary">
+                Project details sent. Our team will contact you shortly.
+              </p>
+            )}
+            {status === "error" && (
+              <p className="mt-4 text-sm font-medium text-red-600">
+                Details could not be sent. Please call or WhatsApp us directly.
+              </p>
+            )}
           </div>
         </form>
       </div>
@@ -546,26 +587,49 @@ function ProjectInquiry({ service }: { service: ServiceDetail }) {
   );
 }
 
-function InquiryInput({ label, type = "text" }: { label: string; type?: string }) {
+function InquiryInput({
+  label,
+  name,
+  type = "text",
+  required = false,
+}: {
+  label: string;
+  name: string;
+  type?: string;
+  required?: boolean;
+}) {
   return (
     <label className="block">
       <span className="sr-only">{label}</span>
       <input
+        name={name}
         type={type}
         placeholder={label}
+        required={required}
         className="h-14 w-full rounded-2xl border border-border bg-background/70 px-5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
       />
     </label>
   );
 }
 
-function InquirySelect({ label, options }: { label: string; options: string[] }) {
+function InquirySelect({
+  label,
+  name,
+  options,
+}: {
+  label: string;
+  name: string;
+  options: string[];
+}) {
   return (
     <label className="block">
       <span className="mb-1 block px-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-primary/75">
         {label}
       </span>
-      <select className="h-14 w-full rounded-2xl border border-border bg-background/70 px-5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10">
+      <select
+        name={name}
+        className="h-14 w-full rounded-2xl border border-border bg-background/70 px-5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+      >
         {options.map((option) => (
           <option key={option}>{option}</option>
         ))}

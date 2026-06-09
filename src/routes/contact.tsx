@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -10,6 +11,7 @@ import {
   Phone,
   Send,
 } from "lucide-react";
+import { formDataToFields, submitLeadEmail } from "@/lib/email-submit";
 import { useCmsContent } from "@/lib/cms-store";
 
 const mapUrl =
@@ -210,62 +212,109 @@ function ContactMain() {
 }
 
 function MessageForm() {
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setStatus("sending");
+
+    try {
+      await submitLeadEmail({
+        source: "Contact page - Send Us a Message",
+        subject: "New website contact message - RJ Associates",
+        fields: formDataToFields(form),
+      });
+      form.reset();
+      setStatus("sent");
+    } catch {
+      setStatus("error");
+    }
+  }
+
   return (
     <form
-      onSubmit={(event) => event.preventDefault()}
+      onSubmit={handleSubmit}
       className="rounded-[1.75rem] border border-border bg-card p-6 shadow-soft md:p-8"
     >
       <h2 className="font-serif text-4xl text-foreground">Send Us a Message</h2>
       <div className="mt-8 grid gap-5 md:grid-cols-2">
-        <ContactInput label="Your Name *" placeholder="Enter your name" />
-        <ContactInput label="Phone Number *" placeholder="Enter your phone number" />
+        <ContactInput label="Your Name *" name="name" placeholder="Enter your name" required />
+        <ContactInput
+          label="Phone Number *"
+          name="phone"
+          placeholder="Enter your phone number"
+          required
+        />
         <ContactInput
           className="md:col-span-2"
           label="Email Address"
+          name="email"
           placeholder="Enter your email"
           type="email"
         />
         <ContactInput
           className="md:col-span-2"
           label="Subject *"
+          name="subject"
           placeholder="e.g., New House Construction, 3D Elevation, etc."
+          required
         />
         <label className="md:col-span-2">
           <span className="text-sm font-semibold text-foreground">Your Message *</span>
           <textarea
+            name="message"
             rows={6}
             placeholder="Tell us about your project requirements..."
+            required
             className="mt-2 w-full resize-none rounded-2xl border border-border bg-background px-4 py-3 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
           />
         </label>
       </div>
       <button
         type="submit"
+        disabled={status === "sending"}
         className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-4 text-sm font-semibold text-primary-foreground shadow-soft transition-all hover:-translate-y-0.5 hover:bg-forest-deep hover:shadow-luxe"
       >
-        <Send className="h-4 w-4" /> Send Message
+        <Send className="h-4 w-4" /> {status === "sending" ? "Sending..." : "Send Message"}
       </button>
+      {status === "sent" && (
+        <p className="mt-4 text-center text-sm font-medium text-primary">
+          Message sent. Our team will contact you shortly.
+        </p>
+      )}
+      {status === "error" && (
+        <p className="mt-4 text-center text-sm font-medium text-red-600">
+          Message could not be sent. Please call or WhatsApp us directly.
+        </p>
+      )}
     </form>
   );
 }
 
 function ContactInput({
   label,
+  name,
   placeholder,
   type = "text",
   className = "",
+  required = false,
 }: {
   label: string;
+  name: string;
   placeholder: string;
   type?: string;
   className?: string;
+  required?: boolean;
 }) {
   return (
     <label className={className}>
       <span className="text-sm font-semibold text-foreground">{label}</span>
       <input
+        name={name}
         type={type}
         placeholder={placeholder}
+        required={required}
         className="mt-2 h-12 w-full rounded-2xl border border-border bg-background px-4 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
       />
     </label>

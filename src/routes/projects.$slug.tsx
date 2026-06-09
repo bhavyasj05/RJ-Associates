@@ -135,6 +135,8 @@ const projectDetails = {
 } as const;
 
 type ProjectSlug = keyof typeof projectDetails;
+type ProjectDetail = (typeof projectDetails)[ProjectSlug];
+type CmsProjectDetail = ReturnType<typeof useCmsContent>["projectDetails"]["completed"][number];
 
 export const Route = createFileRoute("/projects/$slug")({
   loader: ({ params }) => {
@@ -159,9 +161,10 @@ function ProjectPage() {
   const { slug } = Route.useParams();
   const cms = useCmsContent();
   const cmsProject = cms.projectDetails.completed.find((item) => item.slug === slug);
-  const project = (
-    cmsProject?.status === "published" ? cmsProject : fallbackProject
-  ) as (typeof projectDetails)[ProjectSlug];
+  const project =
+    cmsProject?.status === "published"
+      ? mergeProjectDetail(fallbackProject, cmsProject)
+      : fallbackProject;
 
   return (
     <div className="bg-background text-foreground">
@@ -173,6 +176,25 @@ function ProjectPage() {
       <WhatsAppFloat />
     </div>
   );
+}
+
+function mergeProjectDetail(
+  fallbackProject: ProjectDetail,
+  cmsProject: CmsProjectDetail,
+): ProjectDetail {
+  return {
+    ...fallbackProject,
+    title: cmsProject.title || fallbackProject.title,
+    eyebrow: cmsProject.eyebrow || fallbackProject.eyebrow,
+    image: cmsProject.image || fallbackProject.image,
+    location: cmsProject.location || fallbackProject.location,
+    type: cmsProject.type || fallbackProject.type,
+    status: cmsProject.category || fallbackProject.status,
+    intro: cmsProject.intro || fallbackProject.intro,
+    desc: cmsProject.desc || fallbackProject.desc,
+    gallery: cmsProject.gallery?.length ? cmsProject.gallery : fallbackProject.gallery,
+    floorPlans: cmsProject.floorPlans?.length ? cmsProject.floorPlans : fallbackProject.floorPlans,
+  };
 }
 
 function Nav() {
@@ -220,7 +242,7 @@ function Nav() {
   );
 }
 
-function Hero({ project }: { project: (typeof projectDetails)[ProjectSlug] }) {
+function Hero({ project }: { project: ProjectDetail }) {
   return (
     <section className="relative min-h-[86svh] overflow-hidden">
       <img
@@ -251,7 +273,7 @@ function Hero({ project }: { project: (typeof projectDetails)[ProjectSlug] }) {
   );
 }
 
-function Details({ project }: { project: (typeof projectDetails)[ProjectSlug] }) {
+function Details({ project }: { project: ProjectDetail }) {
   const [openFloorPlan, setOpenFloorPlan] = useState<number | null>(null);
 
   return (
@@ -344,13 +366,7 @@ function Details({ project }: { project: (typeof projectDetails)[ProjectSlug] })
   );
 }
 
-function FloorPlan({
-  project,
-  viewNumber,
-}: {
-  project: (typeof projectDetails)[ProjectSlug];
-  viewNumber: number;
-}) {
+function FloorPlan({ project, viewNumber }: { project: ProjectDetail; viewNumber: number }) {
   const [activeFloor, setActiveFloor] = useState(0);
   const floorPlan = project.floorPlans[activeFloor];
   const toneClass = {
